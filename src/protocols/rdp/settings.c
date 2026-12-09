@@ -1373,7 +1373,7 @@ void guac_rdp_settings_free(guac_rdp_settings* settings) {
     guac_mem_free(settings->hostname);
     guac_mem_free(settings->certificate_fingerprints);
     guac_mem_free(settings->initial_program);
-    guac_mem_free(settings->password);
+    guac_mem_free_sensitive_string(settings->password);
     guac_mem_free(settings->preconnection_blob);
     guac_mem_free(settings->recording_name);
     guac_mem_free(settings->recording_path);
@@ -1405,10 +1405,10 @@ void guac_rdp_settings_free(guac_rdp_settings* settings) {
     guac_mem_free(settings->sftp_root_directory);
     guac_mem_free(settings->sftp_host_key);
     guac_mem_free(settings->sftp_hostname);
-    guac_mem_free(settings->sftp_passphrase);
-    guac_mem_free(settings->sftp_password);
+    guac_mem_free_sensitive_string(settings->sftp_passphrase);
+    guac_mem_free_sensitive_string(settings->sftp_password);
     guac_mem_free(settings->sftp_port);
-    guac_mem_free(settings->sftp_private_key);
+    guac_mem_free_sensitive_string(settings->sftp_private_key);
     guac_mem_free(settings->sftp_public_key);
     guac_mem_free(settings->sftp_username);
 #endif
@@ -1417,7 +1417,7 @@ void guac_rdp_settings_free(guac_rdp_settings* settings) {
     guac_mem_free(settings->gateway_hostname);
     guac_mem_free(settings->gateway_domain);
     guac_mem_free(settings->gateway_username);
-    guac_mem_free(settings->gateway_password);
+    guac_mem_free_sensitive_string(settings->gateway_password);
 
     /* Free load balancer information string */
     guac_mem_free(settings->load_balance_info);
