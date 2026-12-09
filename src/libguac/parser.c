@@ -60,8 +60,8 @@ int guac_parser_append(guac_parser* parser, void* buffer, int length) {
     int bytes_parsed = 0;
 
     /* Do not exceed maximum number of elements */
-    if (parser->__elementc == GUAC_INSTRUCTION_MAX_ELEMENTS
-            && parser->state != GUAC_PARSE_COMPLETE) {
+    if (parser->__elementc >= GUAC_INSTRUCTION_MAX_ELEMENTS
+            && parser->state == GUAC_PARSE_LENGTH) {
         parser->state = GUAC_PARSE_ERROR;
         return 0;
     }
