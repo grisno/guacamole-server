@@ -461,7 +461,7 @@ void guac_kubernetes_settings_free(guac_kubernetes_settings* settings) {
 
     /* Free SSL/TLS details */
     guac_mem_free(settings->client_cert);
-    guac_mem_free(settings->client_key);
+    guac_mem_free_sensitive_string(settings->client_key);
     guac_mem_free(settings->ca_cert);
 
     /* Free display preferences */
