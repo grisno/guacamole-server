@@ -536,6 +536,12 @@ int main(int argc, char* argv[]) {
 
         guacd_log(GUAC_LOG_INFO, "Communication will require SSL/TLS.");
 
+        /* TLS must have both configured credentials or startup fails. */
+        if (config->key_file == NULL || config->cert_file == NULL) {
+            guacd_log(GUAC_LOG_ERROR, "TLS requires both certificate and key.");
+            exit(EXIT_FAILURE);
+        }
+
 #ifdef OPENSSL_REQUIRES_THREADING_CALLBACKS
         /* Init threadsafety in OpenSSL */
         guacd_openssl_init_locks(CRYPTO_num_locks());
@@ -551,6 +557,22 @@ int main(int argc, char* argv[]) {
 #else
         /* Set up OpenSSL for OpenSSL Versions >= 1.1.0 */
         ssl_context = SSL_CTX_new(TLS_server_method());
+#endif
+
+        if (ssl_context == NULL) {
+            guacd_log(GUAC_LOG_ERROR, "Unable to initialize TLS context.");
+            exit(EXIT_FAILURE);
+        }
+
+#if OPENSSL_VERSION_NUMBER >= 0x10100000L
+        if (!SSL_CTX_set_min_proto_version(ssl_context, TLS1_2_VERSION)) {
+            guacd_log(GUAC_LOG_ERROR, "Unable to enforce TLS 1.2 minimum.");
+            exit(EXIT_FAILURE);
+        }
+#else
+        /* Do not silently downgrade if the minimum cannot be enforced. */
+        guacd_log(GUAC_LOG_ERROR, "GHE TLS requires OpenSSL 1.1.0 or later.");
+        exit(EXIT_FAILURE);
 #endif
 
         /* Load key */
@@ -574,6 +596,11 @@ int main(int argc, char* argv[]) {
         }
         else
             guacd_log(GUAC_LOG_WARNING, "No certificate file given - SSL/TLS may not work.");
+
+        if (SSL_CTX_check_private_key(ssl_context) != 1) {
+            guacd_log(GUAC_LOG_ERROR, "TLS certificate and key do not match.");
+            exit(EXIT_FAILURE);
+        }
 
     }
 #endif
