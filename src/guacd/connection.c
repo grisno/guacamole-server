@@ -45,6 +45,13 @@
 #include <sys/types.h>
 #include <sys/socket.h>
 
+/* Relay buffers may carry authentication data. Clear them on retirement. */
+static void guacd_clear_relay_buffer(void* buffer, size_t length) {
+    volatile unsigned char* bytes = buffer;
+    while (length-- > 0)
+        *bytes++ = 0;
+}
+
 /**
  * Behaves exactly as write(), but writes as much as possible, returning
  * successfully only if the entire buffer was written. If the write fails for
@@ -112,7 +119,9 @@ static void* guacd_connection_write_thread(void* data) {
 
     /* Read all buffered data from parser first */
     while ((length = guac_parser_shift(params->parser, buffer, sizeof(buffer))) > 0) {
-        if (__write_all(params->fd, buffer, length) < 0)
+        int result = __write_all(params->fd, buffer, length);
+        guacd_clear_relay_buffer(buffer, length);
+        if (result < 0)
             break;
     }
 
@@ -121,9 +130,13 @@ static void* guacd_connection_write_thread(void* data) {
 
     /* Transfer data from file descriptor to socket */
     while ((length = guac_socket_read(params->socket, buffer, sizeof(buffer))) > 0) {
-        if (__write_all(params->fd, buffer, length) < 0)
+        int result = __write_all(params->fd, buffer, length);
+        guacd_clear_relay_buffer(buffer, length);
+        if (result < 0)
             break;
     }
+
+    guacd_clear_relay_buffer(buffer, sizeof(buffer));
 
     /* Signal end of input to the connection process. Without this, a user
      * which vanishes without sending "disconnect" leaves that process blocked
@@ -161,7 +174,9 @@ void* guacd_connection_io_thread(void* data) {
             if (length <= 0)
                 break;
 
-            if (guac_socket_write(params->socket, buffer, length))
+            int result = guac_socket_write(params->socket, buffer, length);
+            guacd_clear_relay_buffer(buffer, length);
+            if (result)
                 break;
             guac_socket_flush(params->socket);
         }
@@ -174,6 +189,7 @@ void* guacd_connection_io_thread(void* data) {
     }
 
     /* Clean up */
+    guacd_clear_relay_buffer(buffer, sizeof(buffer));
     guac_socket_free(params->socket);
     close(params->fd);
     guac_mem_free(params);
