@@ -45,7 +45,7 @@ int guac_vnc_argv_callback(guac_user* user, const char* mimetype,
     
     /* Update password */
     else if (strcmp(name, GUAC_VNC_ARGV_PASSWORD) == 0) {
-        guac_mem_free(settings->password);
+        guac_mem_free_sensitive_string(settings->password);
         settings->password = guac_strdup(value);
     }
 
