@@ -47,7 +47,7 @@ void guac_common_ssh_destroy_user(guac_common_ssh_user* user) {
         guac_common_ssh_key_free(user->private_key);
 
     /* Free all other data */
-    guac_mem_free(user->password);
+    guac_mem_free_sensitive_string(user->password);
     guac_mem_free(user->username);
     guac_mem_free(user->public_key);
     guac_mem_free(user);
@@ -58,7 +58,7 @@ void guac_common_ssh_user_set_password(guac_common_ssh_user* user,
         const char* password) {
 
     /* Replace current password with given value */
-    guac_mem_free(user->password);
+    guac_mem_free_sensitive_string(user->password);
     user->password = guac_strdup(password);
 
 }
