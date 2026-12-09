@@ -610,9 +610,9 @@ void guac_ssh_settings_free(guac_ssh_settings* settings) {
 
     /* Free credentials */
     guac_mem_free(settings->username);
-    guac_mem_free(settings->password);
-    guac_mem_free(settings->key_base64);
-    guac_mem_free(settings->key_passphrase);
+    guac_mem_free_sensitive_string(settings->password);
+    guac_mem_free_sensitive_string(settings->key_base64);
+    guac_mem_free_sensitive_string(settings->key_passphrase);
     guac_mem_free(settings->public_key_base64);
 
     /* Free display preferences */
