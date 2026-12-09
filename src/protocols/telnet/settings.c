@@ -585,7 +585,7 @@ void guac_telnet_settings_free(guac_telnet_settings* settings) {
 
     /* Free credentials */
     guac_mem_free(settings->username);
-    guac_mem_free(settings->password);
+    guac_mem_free_sensitive_string(settings->password);
 
     /* Free various regexes */
     guac_telnet_regex_free(&settings->username_regex);
