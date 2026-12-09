@@ -27,12 +27,21 @@
 #include <stdio.h>
 #include <string.h>
 
+/* Clear retired instruction bytes without allowing dead-store elimination. */
+static void guac_parser_clear(void* buffer, size_t length) {
+    volatile unsigned char* bytes = buffer;
+    while (length-- > 0)
+        *bytes++ = 0;
+}
+
 static void guac_parser_reset(guac_parser* parser) {
     parser->opcode = NULL;
     parser->argc = 0;
     parser->state = GUAC_PARSE_LENGTH;
     parser->__elementc = 0;
     parser->__element_length = 0;
+    parser->argv = NULL;
+    memset(parser->__elementv, 0, sizeof(parser->__elementv));
 }
 
 guac_parser* guac_parser_alloc(void) {
@@ -196,6 +205,24 @@ int guac_parser_append(guac_parser* parser, void* buffer, int length) {
 
 }
 
+/* Preserve the entire current instruction, including element references. */
+static void guac_parser_compact(guac_parser* parser, char** instr_start,
+        char** unparsed_start, char** unparsed_end) {
+    char* base = parser->__instructionbuf;
+    size_t offset = *instr_start - base;
+    if (!offset)
+        return;
+
+    char* old_end = *unparsed_end;
+    memmove(base, *instr_start, old_end - *instr_start);
+    *unparsed_end -= offset;
+    *unparsed_start -= offset;
+    *instr_start = base;
+    for (int i = 0; i < parser->__elementc; i++)
+        parser->__elementv[i] -= offset;
+    guac_parser_clear(*unparsed_end, old_end - *unparsed_end);
+}
+
 int guac_parser_read(guac_parser* parser, guac_socket* socket, int usec_timeout) {
 
     char* unparsed_end   = parser->__instructionbuf_unparsed_end;
@@ -204,8 +231,15 @@ int guac_parser_read(guac_parser* parser, guac_socket* socket, int usec_timeout)
     char* buffer_end     = parser->__instructionbuf + sizeof(parser->__instructionbuf);
 
     /* Begin next instruction if previous was ended */
-    if (parser->state == GUAC_PARSE_COMPLETE)
+    if (parser->state == GUAC_PARSE_COMPLETE) {
+        guac_parser_clear(parser->__instructionbuf,
+                unparsed_start - parser->__instructionbuf);
         guac_parser_reset(parser);
+    }
+    else {
+        /* A previous recoverable return normalized the instruction to base. */
+        instr_start = parser->__instructionbuf;
+    }
 
     while (parser->state != GUAC_PARSE_COMPLETE
         && parser->state != GUAC_PARSE_ERROR) {
@@ -224,26 +258,14 @@ int guac_parser_read(guac_parser* parser, guac_socket* socket, int usec_timeout)
                 /* Shift backward if possible */
                 if (instr_start != parser->__instructionbuf) {
 
-                    int i;
-
-                    /* Shift buffer */
-                    int offset = instr_start - parser->__instructionbuf;
-                    memmove(parser->__instructionbuf, instr_start,
-                            unparsed_end - instr_start);
-
-                    /* Update tracking pointers */
-                    unparsed_end -= offset;
-                    unparsed_start -= offset;
-                    instr_start = parser->__instructionbuf;
-
-                    /* Update parsed elements, if any */
-                    for (i=0; i < parser->__elementc; i++)
-                        parser->__elementv[i] -= offset;
+                    guac_parser_compact(parser, &instr_start,
+                            &unparsed_start, &unparsed_end);
 
                 }
 
                 /* Otherwise, no memory to read */
                 else {
+                    parser->state = GUAC_PARSE_ERROR;
                     guac_error = GUAC_STATUS_NO_MEMORY;
                     guac_error_message = "Instruction too long";
                     return -1;
@@ -253,12 +275,27 @@ int guac_parser_read(guac_parser* parser, guac_socket* socket, int usec_timeout)
 
             /* No instruction yet? Get more data ... */
             retval = guac_socket_select(socket, usec_timeout);
-            if (retval <= 0)
+            if (retval <= 0) {
+                /* A caller may resume after a timeout. Commit both cursors
+                 * together with the parser state before returning. */
+                guac_parser_compact(parser, &instr_start,
+                        &unparsed_start, &unparsed_end);
+                parser->__instructionbuf_unparsed_start = unparsed_start;
+                parser->__instructionbuf_unparsed_end = unparsed_end;
                 return -1;
+            }
            
             /* Attempt to fill buffer */
             retval = guac_socket_read(socket, unparsed_end,
                     buffer_end - unparsed_end);
+
+            /* Keep cursors coherent if the transport reports an error. */
+            if (retval <= 0) {
+                guac_parser_compact(parser, &instr_start,
+                        &unparsed_start, &unparsed_end);
+                parser->__instructionbuf_unparsed_start = unparsed_start;
+                parser->__instructionbuf_unparsed_end = unparsed_end;
+            }
 
             /* Set guac_error if read unsuccessful */
             if (retval < 0) {
@@ -349,10 +386,7 @@ void guac_parser_free(guac_parser* parser) {
     /* The instruction buffer may contain authentication parameters.
      * Volatile stores must not be elided as dead stores before free. */
     if (parser != NULL) {
-        volatile unsigned char* bytes = (volatile unsigned char*) parser;
-        size_t remaining = sizeof(*parser);
-        while (remaining-- > 0)
-            *bytes++ = 0;
+        guac_parser_clear(parser, sizeof(*parser));
     }
     guac_mem_free(parser);
 }
