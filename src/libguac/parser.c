@@ -123,11 +123,35 @@ int guac_parser_append(guac_parser* parser, void* buffer, int length) {
 
             /* Get length of current character */
             char c = *char_buffer;
-            int char_length = guac_utf8_charsize((unsigned char) c);
+            int char_length = parser->__element_length == 0 ? 1
+                    : guac_utf8_charsize((unsigned char) c);
 
             /* If full character not present in buffer, stop now */
             if (char_length + bytes_parsed > length)
                 break;
+
+            /* Accept only Unicode scalar values encoded as canonical UTF-8.
+             * Embedded NUL is not representable in the parser's C strings. */
+            unsigned char initial = (unsigned char) c;
+            if (parser->__element_length > 0) {
+                int valid = initial != 0 && (initial <= 0x7F
+                        || (initial >= 0xC2 && initial <= 0xF4));
+                int i;
+                for (i = 1; valid && i < char_length; i++) {
+                    unsigned char next = (unsigned char) char_buffer[i];
+                    if (next < 0x80 || next > 0xBF)
+                        valid = 0;
+                    if (i == 1 && ((initial == 0xE0 && next < 0xA0)
+                            || (initial == 0xED && next > 0x9F)
+                            || (initial == 0xF0 && next < 0x90)
+                            || (initial == 0xF4 && next > 0x8F)))
+                        valid = 0;
+                }
+                if (!valid) {
+                    parser->state = GUAC_PARSE_ERROR;
+                    return 0;
+                }
+            }
 
             /* Record character as parsed */
             bytes_parsed += char_length;
