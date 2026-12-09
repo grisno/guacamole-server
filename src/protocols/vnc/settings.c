@@ -735,7 +735,7 @@ void guac_vnc_settings_free(guac_vnc_settings* settings) {
     guac_mem_free(settings->clipboard_encoding);
     guac_mem_free(settings->encodings);
     guac_mem_free(settings->hostname);
-    guac_mem_free(settings->password);
+    guac_mem_free_sensitive_string(settings->password);
     guac_mem_free(settings->recording_name);
     guac_mem_free(settings->recording_path);
     guac_mem_free(settings->username);
@@ -751,10 +751,10 @@ void guac_vnc_settings_free(guac_vnc_settings* settings) {
     guac_mem_free(settings->sftp_root_directory);
     guac_mem_free(settings->sftp_host_key);
     guac_mem_free(settings->sftp_hostname);
-    guac_mem_free(settings->sftp_passphrase);
-    guac_mem_free(settings->sftp_password);
+    guac_mem_free_sensitive_string(settings->sftp_passphrase);
+    guac_mem_free_sensitive_string(settings->sftp_password);
     guac_mem_free(settings->sftp_port);
-    guac_mem_free(settings->sftp_private_key);
+    guac_mem_free_sensitive_string(settings->sftp_private_key);
     guac_mem_free(settings->sftp_public_key);
     guac_mem_free(settings->sftp_username);
 #endif
