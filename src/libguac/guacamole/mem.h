@@ -409,5 +409,34 @@
  */
 #define guac_mem_free_const(mem) PRIV_guac_mem_free((void*) (mem))
 
+/**
+ * Clears owned sensitive storage before releasing it. The caller must supply
+ * the exact initialized byte count (not a guessed allocation size). The
+ * volatile byte stores prevent removal as dead stores by the optimizer.
+ */
+static inline void PRIV_guac_mem_clear_sensitive(void* mem, size_t length) {
+    volatile unsigned char* bytes = (volatile unsigned char*) mem;
+    if (bytes != NULL)
+        while (length-- != 0)
+            *bytes++ = 0;
+}
+
+/** Clears and frees an owned, NUL-terminated sensitive string. */
+static inline void PRIV_guac_mem_free_sensitive_string(char* mem) {
+    if (mem != NULL) {
+        char* end = mem;
+        while (*end != '\0')
+            end++;
+        PRIV_guac_mem_clear_sensitive(mem, (size_t) (end - mem));
+        PRIV_guac_mem_free(mem);
+    }
+}
+
+/* Like guac_mem_free(), these macros require a simple writable lvalue. */
+#define guac_mem_free_sensitive_string(mem) \
+    (PRIV_guac_mem_free_sensitive_string(mem), (mem) = NULL, (void) 0)
+#define guac_mem_free_sensitive_bytes(mem, length) \
+    (PRIV_guac_mem_clear_sensitive((mem), (length)), guac_mem_free(mem))
+
 #endif
 
