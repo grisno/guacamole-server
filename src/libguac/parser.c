@@ -346,6 +346,14 @@ int guac_parser_shift(guac_parser* parser, void* buffer, int length) {
 }
 
 void guac_parser_free(guac_parser* parser) {
+    /* The instruction buffer may contain authentication parameters.
+     * Volatile stores must not be elided as dead stores before free. */
+    if (parser != NULL) {
+        volatile unsigned char* bytes = (volatile unsigned char*) parser;
+        size_t remaining = sizeof(*parser);
+        while (remaining-- > 0)
+            *bytes++ = 0;
+    }
     guac_mem_free(parser);
 }
 
