@@ -163,8 +163,8 @@ const char* guac_common_ssh_key_error(void) {
 }
 
 void guac_common_ssh_key_free(guac_common_ssh_key* key) {
-    guac_mem_free(key->private_key);
-    guac_mem_free(key->passphrase);
+    guac_mem_free_sensitive_bytes(key->private_key, (size_t) key->private_key_length);
+    guac_mem_free_sensitive_string(key->passphrase);
     guac_mem_free(key);
 }
 
