@@ -77,8 +77,18 @@ int guac_parser_append(guac_parser* parser, void* buffer, int length) {
             bytes_parsed++;
 
             /* If digit, add to length */
-            if (c >= '0' && c <= '9')
-                parsed_length = parsed_length*10 + c - '0';
+            if (c >= '0' && c <= '9') {
+
+                int digit = c - '0';
+
+                /* Enforce the configured limit before accumulating. */
+                if (parsed_length > (GUAC_INSTRUCTION_MAX_LENGTH - digit) / 10) {
+                    parser->state = GUAC_PARSE_ERROR;
+                    return 0;
+                }
+
+                parsed_length = parsed_length*10 + digit;
+            }
 
             /* If period, switch to parsing content */
             else if (c == '.') {
